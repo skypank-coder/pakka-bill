@@ -125,6 +125,18 @@ python -m pakka bill.jpg --bits 4      # 16 GB GPU
 python -m pakka bill.jpg --bits 16     # 20 GB GPU or more
 ```
 
+This is the answer for one of the sample bills, where the figures and the words disagree:
+
+```
+samples/contradiction.jpg
+  Seller GSTIN         09JFDFQ6113X1ZV   ACCEPT   One look slipped and read 09JFDFFQ6113X1ZV, but its check letter is right.
+  Invoice number                 50112   ACCEPT   Read twice with the same answer.
+  Invoice date              2026-10-03   ACCEPT   Read twice with the same answer.
+  Grand total              1,43,483.00   REVIEW   The figures say 1,43,483.00 but the words say 1,42,483.00.
+  Taxable value            1,21,596.00   ACCEPT   Read twice with the same answer, and the line items add up to it and the tax is exactly 18% of it.
+  Total tax                  21,887.28   ACCEPT   Read twice with the same answer, and it is exactly 18% of the taxable value.
+```
+
 You need access to [bharatgenai/Patram1.5-7B](https://huggingface.co/bharatgenai/Patram1.5-7B) and a read-only Hugging Face key in `HF_TOKEN`. Please do not use real PAN, Aadhaar or bank papers.
 
 ## The test bills
