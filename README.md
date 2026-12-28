@@ -41,15 +41,15 @@ A value counts as wrong when it was accepted and does not match the truth, when 
 | Patram asked twice, both must match | 82.8% | 83 of 1,317 | 6.30% | 68 of 265 |
 | **Pakka Bill** | 86.9% | 8 of 1,381 | 0.58% | 6 of 265 |
 
-**FATURA invoices, public** (44 pages)
+**FATURA invoices, public** (196 pages)
 
 | Way of using Patram 1.5 | Accepted without a person | Wrong among them | Wrong rate | Pages with a wrong value |
 |:--|--:|--:|--:|--:|
-| Patram, asked plainly | 100.0% | 0 of 143 | 0.00% | 0 of 44 |
-| Patram, told it may say unclear | 100.0% | 0 of 143 | 0.00% | 0 of 44 |
-| Patram, only when its own confidence is high | 0.0% | 0 of 0 | 0.00% | 0 of 44 |
-| Patram asked twice, both must match | 99.3% | 0 of 142 | 0.00% | 0 of 44 |
-| **Pakka Bill** | 97.9% | 0 of 140 | 0.00% | 0 of 44 |
+| Patram, asked plainly | 99.8% | 2 of 657 | 0.30% | 2 of 196 |
+| Patram, told it may say unclear | 100.0% | 1 of 658 | 0.15% | 1 of 196 |
+| Patram, only when its own confidence is high | 0.0% | 0 of 0 | 0.00% | 0 of 196 |
+| Patram asked twice, both must match | 99.8% | 1 of 657 | 0.15% | 1 of 196 |
+| **Pakka Bill** | 97.3% | 1 of 640 | 0.16% | 1 of 196 |
 
 **CORD receipts, public, real photos** (95 pages)
 
@@ -108,7 +108,7 @@ Every answer Patram gave is saved in this repository, so the scores can be check
 python evaluate.py
 ```
 
-To ask Patram everything again on one free 16 GB T4, with the pages from the [`test-pages`](https://github.com/skypank-coder/pakka-bill/tree/test-pages) branch:
+To ask Patram everything again on one free 16 GB T4, at about 2.6 seconds an answer, with the pages from the [`test-pages`](https://github.com/skypank-coder/pakka-bill/tree/test-pages) branch:
 
 ```
 git clone -b test-pages https://github.com/skypank-coder/pakka-bill.git pages
