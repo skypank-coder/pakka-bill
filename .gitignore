@@ -1,0 +1,10 @@
+data/bills/
+data/public/
+data/_*
+__pycache__/
+.pytest_cache/
+kaggle/upload/
+*.log
+node_modules/
+dist/
+.venv/
