@@ -21,7 +21,7 @@ Pakka Bill reads each bill with Patram 1.5 and gives one of three answers for ev
 An Indian GST bill carries its own proofs. The total is written in figures and again in words. Taxable value, tax and round off must add up to the total. The last character of a GSTIN is worked out from the other fourteen, and its format says which places hold a letter and which hold a digit.
 
 1. **Patram does all the reading.** It reads the whole page, then a close-up of the same part with the questions in another order. It copies the amount in words and the line item amounts. That is five questions a page, and it may answer "unclear" to any of them.
-2. **The proofs decide.** A total is accepted when both looks agree and the words or the sum confirm it. If the words and the figures on the page disagree, the bill goes to a person, however sure the model is.
+2. **The proofs decide.** A total is accepted when both looks agree and the words or the sum confirm it. Tax is also proven when it is exactly one of the fixed GST rates of the taxable value. If the words and the figures on the page disagree, the bill goes to a person, however sure the model is.
 3. **Values without a proof get a stricter rule.** An invoice number or a date is accepted only when both looks agree and the model's own token probability is above a limit. That limit was chosen on separate calibration bills.
 
 There is no second model and no fine-tuning. The rules are in [`pakka/check.py`](pakka/check.py) and the questions are in [`pakka/prompts.py`](pakka/prompts.py).
@@ -81,7 +81,7 @@ You need access to [bharatgenai/Patram1.5-7B](https://huggingface.co/bharatgenai
 | [FATURA](https://zenodo.org/records/8261508), public invoices | 196 | Scored once, no tuning |
 | [CORD](https://github.com/clovaai/cord), public photos of receipts | 96 | Scored once, no tuning |
 
-23 more test pages were looked at while the rules were still being written. They are listed in [`data/seen.json`](data/seen.json) and left out of every score. The rules were frozen in commit `a4978bc`, before the rest of the test answers were read.
+23 more test pages were looked at while the rules were still being written. They are listed in [`data/seen.json`](data/seen.json) and left out of every score. The rules were frozen in commit `42dcde1`. After those 23 pages, only calibration pages were read until the scoring.
 
 Our bills are fictional and made by [`research/make_invoices.py`](research/make_invoices.py). They include tilted scans, blur, old photocopies, phone photos, ink over a value, missing values, totals that contradict each other, and sentences on the page that tell the AI what to answer.
 
