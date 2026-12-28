@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Pakka Bill write-up</title>
+<style>
+@font-face{font-family:Rozha;src:url(../site/fonts/rozha-one-latin-400-normal.woff2)}@font-face{font-family:RozhaD;src:url(../site/fonts/rozha-one-devanagari-400-normal.woff2)}@font-face{font-family:Mukta;src:url(../site/fonts/mukta-latin-400-normal.woff2);font-weight:400}@font-face{font-family:Mukta;src:url(../site/fonts/mukta-latin-700-normal.woff2);font-weight:700}
+@page{size:A4;margin:13mm 15mm 12mm}body{margin:0;font:10.1pt/1.38 Mukta,sans-serif;color:#1c1a26}h1{font:400 23pt/1.1 Rozha,RozhaD,serif;margin:0;color:#8c1c13}h2{font:400 13.5pt/1.2 Rozha,serif;margin:9pt 0 2.5pt;break-after:avoid}p{margin:0 0 4.5pt}ul,ol{margin:0 0 5pt;padding-left:14pt}li{margin-bottom:2pt}
+.sub{border-bottom:1.5pt dashed #8c1c13;padding-bottom:6pt;margin-bottom:7pt}table{border-collapse:collapse;width:100%;margin:3pt 0 6pt;font-size:9.1pt;break-inside:avoid}th{font-weight:700;text-align:left;border-bottom:1.2pt solid #1c1a26;padding:2pt 4pt}td{border-bottom:.5pt solid #cfd4e4;padding:1.8pt 4pt}td:nth-child(n+2),th:nth-child(n+2){text-align:right;white-space:nowrap}.pakka td{font-weight:700;background:#e9e6fb}
+.two{display:grid;grid-template-columns:1.02fr 1fr;gap:12pt;align-items:start}svg{width:100%;height:auto}.cap{font-size:8.6pt;color:#5b5868;margin-top:2pt}
+</style>
+<h1>पक्का Pakka Bill</h1>
+<p class="sub">Track 3, Zero silent errors. Saatwik Kumar Yadav, team of one. Code: github.com/skypank-coder/pakka-bill &nbsp; Demo: pakka-bill.vercel.app</p>
+<h2>The problem</h2>
+<p>A small business types purchase bills into its books so that it can claim GST credit. When software reads the bills, a wrong digit looks exactly like a right one. Nobody notices until the tax return does not match. An accountant needs to know which values are safe to post and which ones to look at.</p>
+<h2>The idea</h2>
+<p>An Indian GST bill carries its own proofs. The total is written in figures and again in words. Taxable value, tax and round off must add up to the total. The last letter of a GSTIN is worked out from the other fourteen characters. Patram 1.5 does all the reading, and these proofs decide what to trust.</p>
+<ol><li><b>Two looks.</b> Patram reads the whole page, then a close-up of the same part with the questions in another order. It also copies the amount in words and the line item amounts. That is five questions, and it may answer "unclear" to any of them.</li>
+<li><b>Proof.</b> A total is accepted when both looks agree and the words or the sum confirm it. One odd reading can be overruled by strong proof. If the words and the figures on the page disagree, the bill goes to a person even when every reading is certain.</li>
+<li><b>One answer of three.</b> Accept, send for review with the reason in plain words, or say that the value is not on the bill.</li></ol>
+<p>Invoice numbers and dates carry no proof on the page. They need both looks to agree, with a minimum token probability chosen on separate calibration bills.</p>
+<h2>How it was tested</h2>
+<p>We made 446 fictional GST bills in six layouts with planted problems, and used 166 of them only to choose the two settings. The other {{bills}} were scored once. Two of the layouts appear only in the test. We also used the test pages of two public benchmarks, FATURA and CORD, with no tuning on them. A value counts as wrong if it was accepted and does not match, if it was accepted although it is missing, or if it was accepted although the bill contradicts itself.</p>
+<h2>Results</h2>
+<div class="two"><div>{{table_bill}}<p>Asked plainly, Patram let {{plain_wrong}} wrong values through on our bills. Pakka Bill let {{pakka_wrong}} through in {{pakka_accepted}} accepted values and still settled {{pakka_share}} of all values without a person. With 95% confidence the true wrong rate is below {{pakka_limit}}.</p></div><div>{{chart}}<p class="cap">Wrong share among accepted values as more are accepted. Lower is better. The dot is where Pakka Bill stops and asks a person.</p></div></div>
+{{table_fatura}}{{table_cord}}
+<h2>Where it fails</h2>
+<!-- FAILURES -->
+<h2>Next steps</h2>
+<!-- NEXT -->
+</html>
