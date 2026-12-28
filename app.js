@@ -13,6 +13,8 @@ function pile() {
   const all = bills.length * 6, auto = bills.flatMap((b) => b.rows).filter((r) => r.status !== 'review').length, left = bills.reduce((n, _, i) => n + open(i), 0)
   $('#count').textContent = `${auto} of ${all} values settled without a person. ${left ? left + ' left for you.' : 'Nothing left for you.'}`
 }
+// What one plain question to Patram returns for a value that Pakka Bill did not let through
+const alone = (r) => r.status === 'accept' || !r.alone || (r.status === 'abstain' && r.alone_ok) ? '' : `<p class="alone">Asked only once, Patram answers <b>${esc(r.alone)}</b> and gives no warning.</p>`
 function bill() {
   const b = bills[at]; $('#page').src = `bills/${b.id}.webp`; $('#page').width = b.w; $('#page').height = b.h; $('#page').alt = `Bill ${at + 1}, ${KIND[b.kind].toLowerCase()}`
   $('#cap').textContent = KIND[b.kind] + (b.inject ? `. The page says: "${b.inject}"` : ''); $('#who').textContent = `Bill ${at + 1}`
@@ -20,7 +22,7 @@ function bill() {
     const c = chosen[at][r.field], solved = r.status === 'review' && c !== undefined, st = solved ? 'accept' : r.status
     const reads = [...new Set(Object.values(r.readings).filter((v) => v && v !== 'unclear'))]
     const fix = r.status === 'review' && !solved ? `<div class="fix">${reads.map((v) => `<button type="button" data-f="${r.field}" data-v="${esc(v)}">Use ${esc(v)}</button>`).join('')}<label>Or type it <input data-t="${r.field}" autocomplete="off" aria-label="${LABEL[r.field]}"></label></div>` : ''
-    return `<div class="entry ${st}"><div class="top"><span class="k">${LABEL[r.field]}</span><span class="v">${esc(solved ? c : r.status === 'accept' ? r.value : '')}</span></div><p class="why"><span class="tag">${solved ? 'You settled it.' : TAG[r.status]}</span>${solved ? '' : esc(r.status === 'abstain' ? '' : r.why)}</p>${fix}</div>`
+    return `<div class="entry ${st}"><div class="top"><span class="k">${LABEL[r.field]}</span><span class="v">${esc(solved ? c : r.status === 'accept' ? r.value : '')}</span></div><p class="why"><span class="tag">${solved ? 'You settled it.' : TAG[r.status]}</span>${solved ? '' : esc(r.status === 'abstain' ? '' : r.why)}</p>${alone(r)}${fix}</div>`
   }).join('')
   const n = bills.findIndex((_, i) => i !== at && open(i)); $('#next').innerHTML = open(at) ? '' : n < 0 ? '<b>The pile is clear.</b> <a href="#books-h">See your books</a>' : `<button type="button" class="btn" data-go="${n}">Next bill with a question</button>`
 }
