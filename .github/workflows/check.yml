@@ -1,0 +1,14 @@
+name: check
+on: [push]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q pytest pillow
+      - name: Unit tests
+        run: python -m pytest -q
+      - name: Rerun the scoring from Patram's saved answers
+        run: if [ -f data/answers.jsonl ]; then python evaluate.py; else echo "The answers are not in the repository yet"; fi
