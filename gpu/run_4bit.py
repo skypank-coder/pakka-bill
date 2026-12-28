@@ -6,6 +6,7 @@ Uses BharatGen's own model code. Several pages with the same question are read t
 its token probabilities, so a stopped run can go on where it was. Needs HF_TOKEN with access to the weights.
 """
 import argparse, json, math, os, pathlib, random, time
+from concurrent.futures import ThreadPoolExecutor
 import torch
 from PIL import Image
 from huggingface_hub import snapshot_download
@@ -45,31 +46,38 @@ def main():
     path = snapshot_download('bharatgenai/Patram1.5-7B', local_dir='/tmp/patram', max_workers=8, token=os.environ['HF_TOKEN']); log('official weights ready')
     proc = AutoProcessor.from_pretrained(path, trust_remote_code=True); tok = proc.tokenizer; tok.padding_side = 'left'
     four = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type='nf4', bnb_4bit_compute_dtype=torch.float16, llm_int8_skip_modules=['lm_head', 'vision_tower', 'adapter'])
-    model = AutoModelForImageTextToText.from_pretrained(path, trust_remote_code=True, dtype=torch.float16, device_map={'': 0}, quantization_config=four).eval(); log('model loaded', f'{torch.cuda.memory_allocated() / 1e9:.1f} GB')
+    model = AutoModelForImageTextToText.from_pretrained(path, trust_remote_code=True, dtype=torch.float16, device_map={'': 0}, quantization_config=four).eval(); log('model loaded', f'{torch.cuda.memory_allocated() / 1e9:.1f} GB', model.config._attn_implementation)
     stop = model.generation_config.eos_token_id; stop = set(stop if isinstance(stop, list) else [stop]); f = open(out, 'a', encoding='utf-8'); n, t = 0, time.time()
 
-    def read(js):
-        torch.cuda.empty_cache(); text = [tok.apply_chat_template([dict(role='user', content=[dict(type='image'), dict(type='text', text=j['prompt'])])], tokenize=False, add_generation_prompt=True) for j in js]
-        x = proc(text=text, images=[[crop(root, j)] for j in js], return_tensors='pt', padding=True).to(0); x = {k: v.half() if v.is_floating_point() else v for k, v in x.items()}; s = Sure(); t0 = time.time()
+    def ready(js):
+        """Everything the processor can do before the GPU is free."""
+        text = [tok.apply_chat_template([dict(role='user', content=[dict(type='image'), dict(type='text', text=j['prompt'])])], tokenize=False, add_generation_prompt=True) for j in js]
+        t0 = time.time(); x = proc(text=text, images=[[crop(root, j)] for j in js], return_tensors='pt', padding=True); spent['picture'] += time.time() - t0
+        return {k: v.half() if v.is_floating_point() else v for k, v in x.items()}
+
+    def read(js, x):
+        torch.cuda.empty_cache(); x = {k: v.to(0) for k, v in x.items()}; s = Sure(); t0 = time.time()
         with torch.inference_mode(): y = model.generate(**x, max_new_tokens=max(j['max'] for j in js), do_sample=False, logits_processor=LogitsProcessorList([s]))
-        sec = (time.time() - t0) / len(js); y = y[:, x['input_ids'].shape[1]:].tolist(); made = []
+        spent['gpu'] += time.time() - t0; spent['steps'] += len(s.steps); sec = (time.time() - t0) / len(js); y = y[:, x['input_ids'].shape[1]:].tolist(); made = []
         for i, (j, ids) in enumerate(zip(js, y)):
             end = next((k for k, v in enumerate(ids) if v in stop), len(ids)); lp = [float(q[i]) for q in s.steps[:end]]
             if any(math.isnan(q) for q in lp): raise FloatingPointError('not a number in ' + j['id'])
             made.append(dict(id=j['id'], name=j['name'], text=tok.decode(ids[:end], skip_special_tokens=True).strip(), lp=[[tok.decode([v]), round(q, 4)] for v, q in zip(ids[:end], lp)], sec=round(sec, 2), tokens_in=int(x['attention_mask'][i].sum()), cut=end == len(ids)))
         return made
 
-    def safe(js):
-        try: return read(js)
-        except torch.cuda.OutOfMemoryError: pass
-        torch.cuda.empty_cache()
+    def safe(js, x=None):
+        try: return read(js, x or ready(js))
+        except torch.cuda.OutOfMemoryError: x = None
+        torch.cuda.empty_cache(); spent['split'] += 1
         if len(js) == 1: log('too large', js[0]['id'], js[0]['name']); return []
         return safe(js[:len(js) // 2]) + safe(js[len(js) // 2:])
 
+    spent = dict(picture=0.0, gpu=0.0, steps=0, split=0); helper = ThreadPoolExecutor(1); coming = helper.submit(ready, todo[0]) if todo else None
     for k, js in enumerate(todo):
-        for r in safe(js): f.write(json.dumps(r, ensure_ascii=False) + '\n'); n += 1
+        x = coming.result(); coming = helper.submit(ready, todo[k + 1]) if k + 1 < len(todo) else None
+        for r in safe(js, x): f.write(json.dumps(r, ensure_ascii=False) + '\n'); n += 1
         f.flush(); s = time.time() - t
-        if k < 8 or k % 20 == 0: log(f'{n}/{total}, {s / n:.1f}s each, {(total - n) * s / n / 60:.0f} min left;', r['id'], r['name'], r['tokens_in'], 'in;', r['text'][:200].replace('\n', ' '))
+        if k < 8 or k % 20 == 0: log(f'{n}/{total}, {s / max(n, 1):.1f}s each, {(total - n) * s / max(n, 1) / 60:.0f} min left; pictures {spent["picture"]:.0f}s, GPU {spent["gpu"]:.0f}s, {spent["steps"]} steps, {spent["split"]} splits;', js[-1]['id'], js[-1]['name'], len(js), 'together;', r['text'][:120].replace('\n', ' '))
         if s > o.minutes * 60: log('time is up'); break
     s = time.time() - t; log(f'{n} answers in {s:.0f}s'); out.with_name('speed.json').write_text(json.dumps(dict(mode='4-bit, BharatGen model code', answers=n, seconds=round(s), gpu=torch.cuda.get_device_name(0))))
 
