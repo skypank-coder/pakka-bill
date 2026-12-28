@@ -27,7 +27,7 @@ class Local:
     def __init__(self, model=MODEL, bits=16, device='cuda:0', token=None):
         import torch
         from transformers import AutoModelForImageTextToText, AutoProcessor, BitsAndBytesConfig
-        token = token or os.environ.get('HF_TOKEN'); self.torch = torch
+        token = ''.join((token or os.environ.get('HF_TOKEN') or '').split()) or None; self.torch = torch
         half = torch.bfloat16 if torch.cuda.is_bf16_supported(including_emulation=False) else torch.float16
         quant = dict(quantization_config=BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type='nf4', bnb_4bit_compute_dtype=half, llm_int8_skip_modules=['lm_head', 'vision_tower', 'adapter'])) if bits == 4 else {}
         self.proc = AutoProcessor.from_pretrained(model, trust_remote_code=True, token=token)

@@ -4,4 +4,4 @@ bitsandbytes
 einops
 pillow
 huggingface_hub
-gradio
+gradio>=5,<6
