@@ -134,7 +134,7 @@ You need access to [bharatgenai/Patram1.5-7B](https://huggingface.co/bharatgenai
 | Our GST bills, four layouts | 166 | Choosing the two settings, never for the scores |
 | Our GST bills, six layouts, two of them new | 265 | Scored once, after the rules were frozen |
 | [FATURA](https://zenodo.org/records/8261508), public invoices | 196 | Scored once, no tuning |
-| [CORD](https://github.com/clovaai/cord), public photos of receipts | 96 | Scored once, no tuning. One has no label we can use, so 95 count |
+| [CORD](https://github.com/clovaai/cord), public photos of receipts | 96 | Scored once, no tuning. One has no usable label, so 95 count |
 
 23 more test pages were looked at while the rules were still being written. They are listed in [`data/seen.json`](data/seen.json) and left out of every score. The rules were frozen in commit `008c5da`. After those 23 pages, only calibration pages were read until the scoring.
 
