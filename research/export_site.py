@@ -15,6 +15,7 @@ for d in pile:
     for f, v in o.items():
         m = f in ('taxable', 'tax', 'total'); show = lambda x: None if x is None else rupees(x) if m else x
         want_v = d['value'][f]; ok = E.judge(d, f, v['value'])
-        rows.append(dict(field=f, status=v['status'], value=show(v['value']), why=v['why'], readings=v['readings'], truth=show(want_v), state=d['state'][f], right=bool(ok)))
+        alone = E.one_read(d['a'].get('plain'), 'bill', f)[0]
+        rows.append(dict(field=f, status=v['status'], value=show(v['value']), why=v['why'], readings=v['readings'], alone=show(alone), alone_ok=bool(E.judge(d, f, alone)), truth=show(want_v), state=d['state'][f], right=bool(ok)))
     bills.append(dict(id=d['id'], kind=d['kind'], w=im.width, h=im.height, rows=rows, words=(d['a'].get('words') or {}).get('text', ''), inject=d['inject']))
 pathlib.Path('site/data.json').write_text(json.dumps(dict(bills=bills, results=R, names=E.NAMES), ensure_ascii=False), encoding='utf-8'); print(len(bills), 'bills,', sum(x['status'] == 'accept' for b in bills for x in b['rows']), 'accepted,', sum(x['status'] == 'accept' and not x['right'] for b in bills for x in b['rows']), 'accepted wrong')
