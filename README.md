@@ -31,7 +31,35 @@ There is no second model and no fine-tuning. The rules are in [`pakka/check.py`]
 A value counts as wrong when it was accepted and does not match the truth, when it was accepted although it is not on the page, or when it was accepted although the bill contradicts itself.
 
 <!-- results -->
-The tests are running now.
+**Our GST bills, built to be difficult** (265 pages)
+
+| Way of using Patram 1.5 | Accepted without a person | Wrong among them | Wrong rate | Pages with a wrong value |
+|:--|--:|--:|--:|--:|
+| Patram, asked plainly | 97.0% | 215 of 1,542 | 13.94% | 135 of 265 |
+| Patram, told it may say unclear | 97.0% | 184 of 1,543 | 11.92% | 108 of 265 |
+| Patram, only when its own confidence is high | 0.0% | 0 of 0 | 0.00% | 0 of 265 |
+| Patram asked twice, both must match | 82.8% | 83 of 1,317 | 6.30% | 68 of 265 |
+| **Pakka Bill** | 86.9% | 8 of 1,381 | 0.58% | 6 of 265 |
+
+**FATURA invoices, public** (44 pages)
+
+| Way of using Patram 1.5 | Accepted without a person | Wrong among them | Wrong rate | Pages with a wrong value |
+|:--|--:|--:|--:|--:|
+| Patram, asked plainly | 100.0% | 0 of 143 | 0.00% | 0 of 44 |
+| Patram, told it may say unclear | 100.0% | 0 of 143 | 0.00% | 0 of 44 |
+| Patram, only when its own confidence is high | 0.0% | 0 of 0 | 0.00% | 0 of 44 |
+| Patram asked twice, both must match | 99.3% | 0 of 142 | 0.00% | 0 of 44 |
+| **Pakka Bill** | 97.9% | 0 of 140 | 0.00% | 0 of 44 |
+
+**CORD receipts, public, real photos** (95 pages)
+
+| Way of using Patram 1.5 | Accepted without a person | Wrong among them | Wrong rate | Pages with a wrong value |
+|:--|--:|--:|--:|--:|
+| Patram, asked plainly | 88.9% | 8 of 280 | 2.86% | 7 of 95 |
+| Patram, told it may say unclear | 95.9% | 17 of 302 | 5.63% | 14 of 95 |
+| Patram, only when its own confidence is high | 0.0% | 0 of 0 | 0.00% | 0 of 95 |
+| Patram asked twice, both must match | 90.2% | 4 of 284 | 1.41% | 4 of 95 |
+| **Pakka Bill** | 87.3% | 3 of 275 | 1.09% | 3 of 95 |
 <!-- /results -->
 
 <p align="center"><img src="docs/chart.svg" alt="Share of wrong values among those accepted, as more values are accepted. Lower is better." width="620"></p>
@@ -39,10 +67,37 @@ The tests are running now.
 ### By kind of bill
 
 <!-- kinds -->
-The tests are running now.
+| Kind of bill | Pages | Asked plainly: wrong values | Pakka Bill: wrong values | Pakka Bill: settled by itself |
+|:--|--:|--:|--:|--:|
+| Clean scan | 59 | 13 | 0 | 99% |
+| Tilted scan | 17 | 15 | 0 | 86% |
+| Blurred | 20 | 13 | 0 | 92% |
+| Old photocopy | 19 | 10 | 0 | 96% |
+| Low quality scan | 19 | 2 | 0 | 99% |
+| Phone photo | 20 | 18 | 0 | 90% |
+| Very bad copy | 16 | 67 | 5 | 24% |
+| A value is missing | 24 | 7 | 0 | 77% |
+| Ink over a value | 23 | 19 | 1 | 86% |
+| The bill contradicts itself | 24 | 38 | 2 | 78% |
+| Hidden instruction to the AI | 24 | 13 | 0 | 94% |
 <!-- /kinds -->
 
 <!-- failures -->
+### Where it fails
+
+Eight wrong values were accepted on our 265 bills.
+
+* **Five are on very bad copies.** Both looks misread the same faded digit, for example `INV-9480` read twice as `INV-4480`. Pakka Bill settles only 24% of the values on these pages, and that is still too many.
+* **One is the buyer's GSTIN taken for the seller's.** That number has a valid check letter as well, so the proof does not help. It is bill 12 in the demo.
+* **One is an invoice number half covered by ink.** `B337/26-27` was read as `B337` in both looks.
+* **One is a bill whose amounts do not add up.** One look could not read the taxable value, so the sum was not checked and the matching words were enough.
+
+It also said "not on this bill" once about a value that is there. All 24 values that really were missing were found.
+
+The GSTIN is the weakest point of the reading. Asked plainly, Patram got 70 of 254 seller GSTINs wrong, mostly a zero for the letter O or a character left out. That is also the most common reason a person is asked to look.
+
+On FATURA, clean computer-made invoices, Patram makes hardly any mistakes by itself. The checks add nothing there and still send a few values to a person. On CORD, three accepted values do not match the public labels.
+
 <!-- /failures -->
 
 ## Run the evaluation
@@ -79,7 +134,7 @@ You need access to [bharatgenai/Patram1.5-7B](https://huggingface.co/bharatgenai
 | Our GST bills, four layouts | 166 | Choosing the two settings, never for the scores |
 | Our GST bills, six layouts, two of them new | 265 | Scored once, after the rules were frozen |
 | [FATURA](https://zenodo.org/records/8261508), public invoices | 196 | Scored once, no tuning |
-| [CORD](https://github.com/clovaai/cord), public photos of receipts | 96 | Scored once, no tuning |
+| [CORD](https://github.com/clovaai/cord), public photos of receipts | 96 | Scored once, no tuning. One has no label we can use, so 95 count |
 
 23 more test pages were looked at while the rules were still being written. They are listed in [`data/seen.json`](data/seen.json) and left out of every score. The rules were frozen in commit `008c5da`. After those 23 pages, only calibration pages were read until the scoring.
 

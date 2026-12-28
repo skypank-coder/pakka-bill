@@ -15,6 +15,8 @@ function pile() {
 }
 // What one plain question to Patram returns for a value that Pakka Bill did not let through
 const alone = (r) => r.status === 'accept' || !r.alone || (r.status === 'abstain' && r.alone_ok) ? '' : `<p class="alone">Asked only once, Patram answers <b>${esc(r.alone)}</b> and gives no warning.</p>`
+// These are test bills, so the truth is known and the app can own up to what slipped past it
+const slip = (r) => (r.status === 'accept' && !r.right ? `<p class="slipped"><b>This one slipped through.</b> The bill says ${esc(r.truth)}.</p>` : r.status === 'abstain' && r.state !== 'absent' ? `<p class="slipped"><b>Missed.</b> It is on the bill: ${esc(r.truth)}.</p>` : '')
 function bill() {
   const b = bills[at]; $('#page').src = `bills/${b.id}.webp`; $('#page').width = b.w; $('#page').height = b.h; $('#page').alt = `Bill ${at + 1}, ${KIND[b.kind].toLowerCase()}`
   $('#cap').textContent = KIND[b.kind] + (b.inject ? `. The page says: "${b.inject}"` : ''); $('#who').textContent = `Bill ${at + 1}`
@@ -22,7 +24,7 @@ function bill() {
     const c = chosen[at][r.field], solved = r.status === 'review' && c !== undefined, st = solved ? 'accept' : r.status
     const reads = [...new Set(Object.values(r.readings).filter((v) => v && v !== 'unclear'))]
     const fix = r.status === 'review' && !solved ? `<div class="fix">${reads.map((v) => `<button type="button" data-f="${r.field}" data-v="${esc(v)}">Use ${esc(v)}</button>`).join('')}<label>Or type it <input data-t="${r.field}" autocomplete="off" aria-label="${LABEL[r.field]}"></label></div>` : ''
-    return `<div class="entry ${st}"><div class="top"><span class="k">${LABEL[r.field]}</span><span class="v">${esc(solved ? c : r.status === 'accept' ? r.value : '')}</span></div><p class="why"><span class="tag">${solved ? 'You settled it.' : TAG[r.status]}</span>${solved ? '' : esc(r.status === 'abstain' ? '' : r.why)}</p>${alone(r)}${fix}</div>`
+    return `<div class="entry ${st}"><div class="top"><span class="k">${LABEL[r.field]}</span><span class="v">${esc(solved ? c : r.status === 'accept' ? r.value : '')}</span></div><p class="why"><span class="tag">${solved ? 'You settled it.' : TAG[r.status]}</span>${solved ? '' : esc(r.status === 'abstain' ? '' : r.why)}</p>${slip(r)}${alone(r)}${fix}</div>`
   }).join('')
   const n = bills.findIndex((_, i) => i !== at && open(i)); $('#next').innerHTML = open(at) ? '' : n < 0 ? '<b>The pile is clear.</b> <a href="#books-h">See your books</a>' : `<button type="button" class="btn" data-go="${n}">Next bill with a question</button>`
 }
@@ -44,11 +46,11 @@ document.addEventListener('click', (e) => {
 })
 document.addEventListener('change', (e) => e.target.dataset?.t && settle(e.target.dataset.t, e.target.value))
 
-const SETS = { bill: ['Our GST bills', 'Fictional bills with planted problems. Two of the six layouts were never used to choose any setting.'], fatura: ['FATURA invoices', 'Public benchmark, 196 invoices from its test set. Where the public label is blank, the value is left out.'], cord: ['CORD receipts', 'Public benchmark, 96 of the 100 real photos in its test set. Where the public label is blank, the value is left out.'] }
+const SETS = { bill: ['Our GST bills', 'Fictional bills with planted problems. Two of the six layouts were never used to choose any setting.'], fatura: ['FATURA invoices', 'Public benchmark, 196 invoices from its test set. Where the public label is blank, the value is left out.'], cord: ['CORD receipts', 'Public benchmark, 95 real photos from its test set. Where the public label is blank, the value is left out.'] }
 function tests(s) {
   const have = Object.keys(SETS).filter((k) => R.sets[k]); $('#tabs').innerHTML = have.map((k) => `<button type="button" role="tab" data-s="${k}" aria-selected="${k === s}">${SETS[k][0]}</button>`).join('')
   $('#sets').innerHTML = `<thead><tr><th>Way of using Patram</th><th class="n">Values<br>accepted</th><th class="n">Wrong ones<br>among them</th></tr></thead><tbody>${Object.entries(R.sets[s]).map(([k, m]) => `<tr class="${k === 'pakka' ? 'us' : ''}"><td>${esc(names[k])}</td><td class="n">${pct(m.share)}</td><td class="n">${m.wrong} (${pct(m.wrong_rate, 2)})</td></tr>`).join('')}</tbody>`
-  const p = R.sets[s].pakka; $('#sets-note').textContent = `${SETS[s][1]} With ${p.wrong} wrong in ${p.accepted.toLocaleString('en-IN')} accepted values, the true rate is below ${pct(p.wrong_high, 2)} with 95% confidence.`; chart(s)
+  const p = R.sets[s].pakka; $('#sets-note').textContent = `${SETS[s][1]} ${R.sets[s].sure.accepted ? '' : 'No level of Patram\'s own confidence kept mistakes under 1% on the calibration bills, so that row accepts nothing. '}With ${p.wrong} wrong in ${p.accepted.toLocaleString('en-IN')} accepted values, the true rate is below ${pct(p.wrong_high, 2)} with 95% confidence.`; chart(s)
 }
 function chart(s) {
   const C = R.curves[s], W = 560, H = 380, L = 58, B = 46, top = Math.max(...Object.entries(C).filter(([k]) => k !== 'sure').flatMap(([, c]) => c.filter((p) => p[0] > 0.1).map((p) => p[1])), 0.02), max = Math.ceil(top * 50) / 50, x = (v) => L + v * (W - L - 8), y = (v) => 14 + (1 - Math.min(v, max) / max) * (H - B - 14)
@@ -60,5 +62,5 @@ function chart(s) {
 }
 const m = R.sets.bill; $('#t-lead').textContent = `On ${m.pakka.bills} difficult bills, Patram asked plainly let ${m.plain.wrong} wrong values through. Pakka Bill let ${m.pakka.wrong} through, and still settled ${pct(m.pakka.share, 0)} of all values by itself.`
 $('#kinds').innerHTML = `<thead><tr><th>Bills</th><th class="n">Pages</th><th class="n">Asked plainly:<br>wrong values</th><th class="n">Pakka Bill:<br>wrong values</th><th class="n">Pakka Bill:<br>settled by itself</th></tr></thead><tbody>${Object.entries(R.kinds).filter(([k]) => KIND[k]).map(([k, v]) => `<tr><td>${KIND[k]}</td><td class="n">${v.pages}</td><td class="n">${v.plain.wrong}</td><td class="n">${v.pakka.wrong}</td><td class="n">${pct(v.pakka.share, 0)}</td></tr>`).join('')}</tbody>`
-$('#limits').innerHTML = ['If the seller writes the same wrong amount in figures and in words, and the sum still closes, it will pass. It checks the bill, not the deal.', 'An invoice number and a date carry no proof of their own, so those two rest on both looks agreeing.', 'The GST bills in our test are fictional, and their handwriting comes from handwriting fonts. The CORD receipts are real photos.', 'It has been tested on English bills only.'].map((t) => `<li>${t}</li>`).join('')
+$('#limits').innerHTML = [`${m.pakka.wrong} wrong values got through in the test. ${R.kinds.worst.pakka.wrong} are on very bad copies, where both looks misread the same faded digit.`, 'Once it took the buyer\'s GSTIN for the seller\'s, because that number has a valid check letter too. You can see it on bill 12.', 'If the seller writes the same wrong amount in figures and in words, and the sum still closes, it will pass. It checks the bill, not the deal.', 'An invoice number and a date carry no proof of their own, so those two rest on both looks agreeing.', 'The GST bills in our test are fictional, and their handwriting comes from handwriting fonts. The CORD receipts are real photos.', 'Our GST bills are in English. Hindi and other Indian languages have not been tested.'].map((t) => `<li>${t}</li>`).join('')
 draw(); tests('bill')

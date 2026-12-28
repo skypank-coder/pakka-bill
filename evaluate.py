@@ -71,7 +71,8 @@ def score(R):
     R = list(R); acc = [r for r in R if r[2]]; wrong = sum(not r[3] for r in acc); bills = collections.defaultdict(list)
     for r in R: bills[r[0]['id']].append(r)
     straight = [b for b in bills.values() if all(x[2] or x[5] == 'abstain' for x in b)]
-    return dict(values=len(R), accepted=len(acc), share=len(acc) / max(len(R), 1), wrong=wrong, wrong_rate=wrong / max(len(acc), 1), wrong_high=beta_high(wrong, len(acc)), right=len(acc) - wrong, bills=len(bills), bills_with_wrong=sum(any(x[2] and not x[3] for x in b) for b in bills.values()), hands_free=len(straight))
+    return dict(values=len(R), accepted=len(acc), share=len(acc) / max(len(R), 1), wrong=wrong, wrong_rate=wrong / max(len(acc), 1), wrong_high=beta_high(wrong, len(acc)), right=len(acc) - wrong, bills=len(bills), bills_with_wrong=sum(any(x[2] and not x[3] for x in b) for b in bills.values()), hands_free=len(straight), absent=sum(r[0].get('state', {}).get(r[1]) == 'absent' for r in R),
+                absent_found=sum(r[5] == 'abstain' and r[0].get('state', {}).get(r[1]) == 'absent' for r in R), missed=sum(r[5] == 'abstain' and r[0].get('state', {}).get(r[1], 'absent') != 'absent' for r in R))
 
 
 def tune(docs):
@@ -112,6 +113,7 @@ def main():
         for y in NAMES:
             R = list(rows(docs, y, {'sure': single, 'pakka': floors}.get(y))); m = score(R); out['sets'][s][y] = m; out['curves'].setdefault(s, {})[y] = curve(R)
             print(f'{NAMES[y]:46}{m["share"]:10.1%}{m["wrong"]:9} ={m["wrong_rate"]:7.2%}{m["wrong_high"]:11.2%}{m["bills_with_wrong"]:11} of {m["bills"]}')
+        if s == 'bill': m = out['sets'][s]['pakka']; print(f'Pakka Bill says "not on this bill" for {m["absent_found"]} of the {m["absent"]} values that are missing, and wrongly for {m["missed"]} that is there')
         print()
     docs = [d for d in D if d['set'] == 'bill' and d['split'] == 'test']; print(f'By kind of bill{"":18}{"plain: wrong":>14}{"Pakka: accepted":>17}{"wrong":>7}')
     for k in dict.fromkeys(d['kind'] for d in docs):

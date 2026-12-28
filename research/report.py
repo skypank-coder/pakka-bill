@@ -45,7 +45,7 @@ def main():
     if (OUT / 'README.md').exists():
         p = OUT / 'README.md'; p.write_text(fill(p.read_text(encoding='utf-8'), {'results': '\n\n'.join(table_md(s) for s in SETS if s in R['sets']), 'kinds': kinds_md()}), encoding='utf-8', newline='\n')
     t = pathlib.Path('docs/writeup.src.html').read_text(encoding='utf-8'); b = R['sets']['bill']
-    words = {'chart': chart(), **{f'table_{s}': table_html(s) for s in R['sets']}, 'plain_wrong': b['plain']['wrong'], 'pakka_wrong': b['pakka']['wrong'], 'pakka_accepted': num(b['pakka']['accepted']), 'pakka_share': pct(b['pakka']['share'], 0), 'pakka_limit': pct(b['pakka']['wrong_high'], 2), 'bills': b['pakka']['bills'], 'plain_rate': pct(b['plain']['wrong_rate'], 1), 'pakka_rate': pct(b['pakka']['wrong_rate'], 2)}
+    words = {'chart': chart(), **{f'table_{s}': table_html(s) for s in R['sets']}, 'plain_wrong': b['plain']['wrong'], 'pakka_wrong': b['pakka']['wrong'], 'pakka_accepted': num(b['pakka']['accepted']), 'pakka_share': pct(b['pakka']['share'], 0), 'pakka_limit': pct(b['pakka']['wrong_high'], 2), 'bills': b['pakka']['bills'], 'absent': b['pakka']['absent'], 'plain_rate': pct(b['plain']['wrong_rate'], 1), 'pakka_rate': pct(b['pakka']['wrong_rate'], 2)}
     t = re.sub(r'\{\{(\w+)\}\}', lambda m: str(words[m[1]]), t); page = OUT / 'docs/_writeup.html'; page.write_text(t, encoding='utf-8')
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
