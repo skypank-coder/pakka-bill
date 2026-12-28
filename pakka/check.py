@@ -100,6 +100,7 @@ def rupees(p):
     return ('-' if p < 0 else '') + (head + ',' if head else '') + tail + f'.{abs(p) % 100:02d}'
 
 
+RATES = (0.25, 3, 5, 12, 18, 28, 40)  # GST rates in use for goods and services
 FLOOR = {'seller_gstin': .5, 'invoice_no': .9, 'date': .9, 'taxable': .5, 'tax': .5, 'total': .5}
 
 
@@ -112,6 +113,9 @@ def check_bill(a, floor=None):
     conf = {k: min([confidence(s, v) for s, v in zip(src[k], raw[k]) if v not in (None, UNCLEAR) and s] or [0.0]) for k in raw}
     def norm(k, f): return {n: (v if v in (None, UNCLEAR) else (f(v) if f(v) is not None else UNCLEAR)) for n, v in zip(('whole page', 'close-up'), raw[k])}
     money = {k: norm(k, to_paise) for k in ('taxable', 'cgst', 'sgst', 'igst', 'round', 'total')}
+    for look in ('whole page', 'close-up'):  # a bill has CGST and SGST, or IGST, never all three, so an IGST that repeats them is a slip
+        c, i = money['cgst'][look], money['igst'][look]
+        if c not in (None, UNCLEAR, 0) and c == money['sgst'][look] == i: money['igst'][look] = None
     out = {}
     # GSTIN carries a check letter, and its format tells a zero from the letter O
     g, asread = norm('seller_gstin', gstin_repair), norm('seller_gstin', clean_gstin); vals = {v for v in g.values() if v not in (None, UNCLEAR)}; good = [v for v in vals if gstin_ok(v)]
@@ -145,11 +149,18 @@ def check_bill(a, floor=None):
     proofs = {'the amount in words matches': words, 'the bill adds up to it': closes[0] if len(closes) == 1 else None}
     out['total'] = settle(money['total'], proofs, clash, rupees, conf['total'], '', fl['total'], 2)
     won = out['total']['status'] == 'accept' and sums.get(out['total']['value'])  # exact sums only, a rounded one proves the total but not its parts
-    out['taxable'] = settle(money['taxable'], {k: v for k, v in {'the line items add up to it': isum, 'the total adds up with it': won[0] if won else None}.items() if v is not None and (v in money['taxable'].values() or k.startswith('the total'))}, '', rupees, conf['taxable'], 'Both looks agree, but nothing else on the page proves it.', fl['taxable'], 1)
     tx = {}
     for i, name in enumerate(('whole page', 'close-up')):
         three = [list(money[k].values())[i] for k in ('cgst', 'sgst', 'igst')]; tx[name] = UNCLEAR if UNCLEAR in three else None if all(v is None for v in three) else sum(v or 0 for v in three)
-    out['tax'] = settle(tx, {'the total adds up with it': won[1]} if won else {}, '', rupees, min([conf[k] for k in ('cgst', 'sgst', 'igst') if any(v not in (None, UNCLEAR) for v in raw[k])] or [0.0]), 'Both looks agree, but nothing else on the page proves it.', fl['tax'], 1)
+    # GST has fixed rates. Tax that is one of them, exact to the paisa, proves the tax and the value it was worked out from
+    split = {name: money['cgst'][name] not in (None, UNCLEAR, 0) and money['cgst'][name] == money['sgst'][name] for name in tx}
+    fits = lambda t, x, r, halves: abs(x / 2 - t * r / 200) <= .5 if halves else abs(x - t * r / 100) <= .5
+    pairs = list({(t, x, r) for t in {v for v in money['taxable'].values() if v not in (None, UNCLEAR)} for name, x in tx.items() if x not in (None, UNCLEAR) for r in RATES if t >= 10000 and fits(t, x, r, split[name])})
+    rate = pairs[0] if len(pairs) == 1 else None
+    t_proof = {'the line items add up to it': isum if isum in money['taxable'].values() else None, 'the total adds up with it': won[0] if won else None, f'the tax is exactly {rate[2]:g}% of it' if rate else '': rate[0] if rate and len({v for v in money['taxable'].values() if v not in (None, UNCLEAR)}) == 1 else None}  # a slip of a paisa or two would still fit the rate, so it cannot settle a disagreement here
+    x_proof = {'the total adds up with it': won[1] if won else None, f'it is exactly {rate[2]:g}% of the taxable value' if rate else '': rate[1] if rate else None}
+    out['taxable'] = settle(money['taxable'], {k: v for k, v in t_proof.items() if v is not None}, '', rupees, conf['taxable'], 'Both looks agree, but nothing else on the page proves it.', fl['taxable'], 1)
+    out['tax'] = settle(tx, {k: v for k, v in x_proof.items() if v is not None}, '', rupees, min([conf[k] for k in ('cgst', 'sgst', 'igst') if any(v not in (None, UNCLEAR) for v in raw[k])] or [0.0]), 'Both looks agree, but nothing else on the page proves it.', fl['tax'], 1)
     return out
 
 

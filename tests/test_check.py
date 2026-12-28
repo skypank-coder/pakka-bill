@@ -59,3 +59,13 @@ def test_zero_and_letter_o():
 
 def test_date_before_gst():
     r = check_bill(reads(full={'invoice_date': '05/04/2016'}, near={'invoice_date': '05/04/2016'}))['date']; assert r['status'] == 'review' and 'GST began' in r['why']
+
+
+def test_igst_that_repeats_the_other_two():
+    r = check_bill(reads(near={'igst': '90.00'}))['tax']; assert r['status'] == 'accept' and r['value'] == 18000
+
+
+def test_rate_proves_tax_without_a_total():
+    odd = dict(taxable_value='1,234.50', cgst='111.11', sgst='111.11', grand_total='9,999.00'); r = check_bill(reads(full=odd, near=odd, words='NONE', items=()))
+    assert r['tax']['status'] == 'accept' and r['taxable']['status'] == 'accept' and '18%' in r['tax']['why'] and r['total']['status'] == 'review'
+    odd['cgst'] = '111.71'; r = check_bill(reads(full=odd, near=odd, words='NONE', items=())); assert r['tax']['status'] == 'review'
