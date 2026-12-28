@@ -44,7 +44,7 @@ document.addEventListener('click', (e) => {
 })
 document.addEventListener('change', (e) => e.target.dataset?.t && settle(e.target.dataset.t, e.target.value))
 
-const SETS = { bill: ['Our GST bills', 'Fictional bills with planted problems. Two of the six layouts were never used to choose any setting.'], fatura: ['FATURA invoices', 'Public benchmark, 200 invoices from its test set. Where the public label is blank, the value is left out.'], cord: ['CORD receipts', 'Public benchmark, all 100 real photos in its test set. Where the public label is blank, the value is left out.'] }
+const SETS = { bill: ['Our GST bills', 'Fictional bills with planted problems. Two of the six layouts were never used to choose any setting.'], fatura: ['FATURA invoices', 'Public benchmark, 196 invoices from its test set. Where the public label is blank, the value is left out.'], cord: ['CORD receipts', 'Public benchmark, 96 of the 100 real photos in its test set. Where the public label is blank, the value is left out.'] }
 function tests(s) {
   const have = Object.keys(SETS).filter((k) => R.sets[k]); $('#tabs').innerHTML = have.map((k) => `<button type="button" role="tab" data-s="${k}" aria-selected="${k === s}">${SETS[k][0]}</button>`).join('')
   $('#sets').innerHTML = `<thead><tr><th>Way of using Patram</th><th class="n">Values<br>accepted</th><th class="n">Wrong ones<br>among them</th></tr></thead><tbody>${Object.entries(R.sets[s]).map(([k, m]) => `<tr class="${k === 'pakka' ? 'us' : ''}"><td>${esc(names[k])}</td><td class="n">${pct(m.share)}</td><td class="n">${m.wrong} (${pct(m.wrong_rate, 2)})</td></tr>`).join('')}</tbody>`
