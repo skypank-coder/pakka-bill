@@ -1,16 +1,100 @@
-# Pakka Bill
+<p align="center"><a href="https://pakka-bill.vercel.app"><img src="site/card.png" alt="Pakka Bill. Indian bills write the total twice. Patram 1.5 reads both, and the bill's own proofs decide what is safe to accept." width="820"></a></p>
 
-Indian GST bills write the total twice, once in figures and once in words. Pakka Bill reads both.
+<p align="center"><a href="https://pakka-bill.vercel.app">Open the demo</a> &nbsp;·&nbsp; <a href="VIDEO_LINK">Watch the video</a> &nbsp;·&nbsp; <a href="docs/writeup.pdf">Read the 2-page write-up</a> &nbsp;·&nbsp; <a href="https://colab.research.google.com/github/skypank-coder/pakka-bill/blob/main/notebooks/try_pakka.ipynb">Try your own bill on Colab</a></p>
 
-Patram 1.5 reads each bill in two separate looks. The bill's own proofs then decide what goes into the books, what a person must see first, and what is not on the bill at all.
+Entry for the Patram Innovision Hackathon by BharatGen, **Track 3: Zero silent errors**.
 
-Entry for the Patram Innovision Hackathon by BharatGen, Track 3: Zero silent errors. The tests are running now and the results will be added here.
+## The problem
 
-## Try it
+A small business types its purchase bills into its books so that it can claim GST credit. When software reads the bills, a wrong digit looks exactly like a right one, and nobody notices until the tax return does not match.
+
+Pakka Bill reads each bill with Patram 1.5 and gives one of three answers for every value:
+
+| Answer | Meaning |
+|:--|:--|
+| **Accept** | The value is proven by the bill itself. It can go into the books. |
+| **Send for review** | A person should look, and the reason is given in plain words. |
+| **Abstain** | The value is not on this bill. |
+
+## How it works
+
+An Indian GST bill carries its own proofs. The total is written in figures and again in words. Taxable value, tax and round off must add up to the total. The last character of a GSTIN is worked out from the other fourteen.
+
+1. **Patram does all the reading.** It reads the whole page, then a close-up of the same part with the questions in another order. It copies the amount in words and the line item amounts. That is five questions a page, and it may answer "unclear" to any of them.
+2. **The proofs decide.** A total is accepted when both looks agree and the words or the sum confirm it. If the words and the figures on the page disagree, the bill goes to a person, however sure the model is.
+3. **Values without a proof get a stricter rule.** An invoice number or a date is accepted only when both looks agree and the model's own token probability is above a limit. That limit was chosen on separate calibration bills.
+
+There is no second model and no fine-tuning. The rules are in [`pakka/check.py`](pakka/check.py) and the questions are in [`pakka/prompts.py`](pakka/prompts.py).
+
+## Results
+
+A value counts as wrong when it was accepted and does not match the truth, when it was accepted although it is not on the page, or when it was accepted although the bill contradicts itself.
+
+<!-- results -->
+The tests are running now.
+<!-- /results -->
+
+<p align="center"><img src="docs/chart.svg" alt="Share of wrong values among those accepted, as more values are accepted. Lower is better." width="620"></p>
+
+### By kind of bill
+
+<!-- kinds -->
+The tests are running now.
+<!-- /kinds -->
+
+<!-- failures -->
+<!-- /failures -->
+
+## Run the evaluation
+
+Every answer Patram gave is saved in this repository, so the scores can be checked in a few seconds without a GPU.
 
 ```
+python evaluate.py
+```
+
+To ask Patram everything again on one free 16 GB T4, with the pages from the [`test-pages`](https://github.com/skypank-coder/pakka-bill/tree/test-pages) branch:
+
+```
+git clone -b test-pages https://github.com/skypank-coder/pakka-bill.git pages
 pip install -r requirements.txt
-python -m pakka bill.jpg --bits 4
+python gpu/run_4bit.py --jobs pages/jobs.jsonl --pages pages --out data/answers.jsonl
 ```
 
-You need access to [bharatgenai/Patram1.5-7B](https://huggingface.co/bharatgenai/Patram1.5-7B) and a read-only Hugging Face key in `HF_TOKEN`.
+## Read your own bills
+
+The [notebook](https://colab.research.google.com/github/skypank-coder/pakka-bill/blob/main/notebooks/try_pakka.ipynb) runs the official weights on a free Colab GPU and opens a page where you can upload a bill. On your own machine:
+
+```
+python -m pakka bill.jpg --bits 4      # 16 GB GPU
+python -m pakka bill.jpg --bits 16     # 20 GB GPU or more
+```
+
+You need access to [bharatgenai/Patram1.5-7B](https://huggingface.co/bharatgenai/Patram1.5-7B) and a read-only Hugging Face key in `HF_TOKEN`. Please do not use real PAN, Aadhaar or bank papers.
+
+## The test bills
+
+| Set | Pages | Used for |
+|:--|--:|:--|
+| Our GST bills, four layouts | 166 | Choosing the two settings, never for the scores |
+| Our GST bills, six layouts, two of them new | 280 | Scored once |
+| [FATURA](https://zenodo.org/records/8261508), public invoices | 200 | Scored once, no tuning |
+| [CORD](https://github.com/clovaai/cord), public photos of receipts | 100 | Scored once, no tuning |
+
+Our bills are fictional and made by [`research/make_invoices.py`](research/make_invoices.py). They include tilted scans, blur, old photocopies, phone photos, ink over a value, missing values, totals that contradict each other, and sentences on the page that tell the AI what to answer.
+
+## What is where
+
+| Path | What it is |
+|:--|:--|
+| `pakka/` | The reader, the questions and the checking rules |
+| `evaluate.py` | One script that reruns the scoring and prints the results |
+| `gpu/` | The scripts that ask Patram every question |
+| `data/` | The truth for every page, Patram's saved answers and the scores |
+| `site/` | The demo app, plain HTML, CSS and JavaScript |
+| `research/` | The bill maker, the benchmark converter, a simulation of the rules and the report builder |
+| `tests/` | Unit tests for the Indian number words, the GSTIN check and the rules. Run `python -m pytest` |
+
+## Use of AI tools
+
+Patram 1.5 does all the reading of bills. Claude was used as a coding assistant to help write and test the code and to make the video, which has a computer voice. The licences of the data and fonts are in [NOTICES.md](NOTICES.md). The code is under the MIT licence.
