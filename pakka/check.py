@@ -123,7 +123,8 @@ def check_bill(a, floor=None):
     out['seller_gstin'] = settle({k: v for k, v in g.items()}, {'its check letter is right': good[0]} if len(good) == 1 else {}, clash, str, conf['seller_gstin'], '', fl['seller_gstin'], 1)
     if out['seller_gstin']['status'] == 'accept' and g != asread: out['seller_gstin']['why'] += ' A letter and a digit that look alike were mixed up, and the format of a GSTIN shows which is which.'
     out['seller_gstin']['readings'] = asread
-    out['invoice_no'] = settle(norm('invoice_no', norm_no), {}, '', str, conf['invoice_no'], '', fl['invoice_no'])
+    numbers = norm('invoice_no', norm_no); odd = [v for v in numbers.values() if v not in (None, UNCLEAR) and not re.fullmatch(r'[A-Z0-9/-]{1,16}', v)]  # rule 46(b) of the CGST Rules
+    out['invoice_no'] = settle(numbers, {}, f'A GST invoice number has at most 16 letters, digits, - and /, so {odd[0]} cannot be all of it.' if odd else '', str, conf['invoice_no'], '', fl['invoice_no'])
     days = norm('date', to_date); early = any(d not in (None, UNCLEAR) and d < '2017-07-01' for d in days.values())
     out['date'] = settle(days, {}, 'This date is before July 2017, when GST began.' if early else '', str, conf['date'], '', fl['date'])
     # Sums: every reading of the block is tried, and a sum only counts when it closes exactly

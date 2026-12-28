@@ -69,3 +69,7 @@ def test_rate_proves_tax_without_a_total():
     odd = dict(taxable_value='1,234.50', cgst='111.11', sgst='111.11', grand_total='9,999.00'); r = check_bill(reads(full=odd, near=odd, words='NONE', items=()))
     assert r['tax']['status'] == 'accept' and r['taxable']['status'] == 'accept' and '18%' in r['tax']['why'] and r['total']['status'] == 'review'
     odd['cgst'] = '111.71'; r = check_bill(reads(full=odd, near=odd, words='NONE', items=())); assert r['tax']['status'] == 'review'
+
+
+def test_invoice_number_that_gst_does_not_allow():
+    r = check_bill(reads(full={'invoice_no': 'GST/2.02'}, near={'invoice_no': 'GST/2.02'}))['invoice_no']; assert r['status'] == 'review' and '16 letters' in r['why']
