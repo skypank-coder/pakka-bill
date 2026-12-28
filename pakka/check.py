@@ -6,7 +6,7 @@ Every value ends with one of three answers:
   abstain  the page does not show the value
 """
 import json, math, re
-from .india import clean_gstin, gstin_ok, to_date, to_paise, words_to_paise
+from .india import clean_gstin, gstin_ok, gstin_repair, to_date, to_paise, words_to_paise
 
 UNCLEAR = 'unclear'
 
@@ -113,12 +113,15 @@ def check_bill(a, floor=None):
     def norm(k, f): return {n: (v if v in (None, UNCLEAR) else (f(v) if f(v) is not None else UNCLEAR)) for n, v in zip(('whole page', 'close-up'), raw[k])}
     money = {k: norm(k, to_paise) for k in ('taxable', 'cgst', 'sgst', 'igst', 'round', 'total')}
     out = {}
-    # GSTIN carries a check letter
-    g = norm('seller_gstin', clean_gstin); vals = {v for v in g.values() if v not in (None, UNCLEAR)}; good = [v for v in vals if gstin_ok(v)]
+    # GSTIN carries a check letter, and its format tells a zero from the letter O
+    g, asread = norm('seller_gstin', gstin_repair), norm('seller_gstin', clean_gstin); vals = {v for v in g.values() if v not in (None, UNCLEAR)}; good = [v for v in vals if gstin_ok(v)]
     clash = '' if not vals or good else 'The GSTIN on the page fails its own check letter, so a character is wrong.'
     out['seller_gstin'] = settle({k: v for k, v in g.items()}, {'its check letter is right': good[0]} if len(good) == 1 else {}, clash, str, conf['seller_gstin'], '', fl['seller_gstin'], 1)
+    if out['seller_gstin']['status'] == 'accept' and g != asread: out['seller_gstin']['why'] += ' A letter and a digit that look alike were mixed up, and the format of a GSTIN shows which is which.'
+    out['seller_gstin']['readings'] = asread
     out['invoice_no'] = settle(norm('invoice_no', norm_no), {}, '', str, conf['invoice_no'], '', fl['invoice_no'])
-    out['date'] = settle(norm('date', to_date), {}, '', str, conf['date'], '', fl['date'])
+    days = norm('date', to_date); early = any(d not in (None, UNCLEAR) and d < '2017-07-01' for d in days.values())
+    out['date'] = settle(days, {}, 'This date is before July 2017, when GST began.' if early else '', str, conf['date'], '', fl['date'])
     # Sums: every reading of the block is tried, and a sum only counts when it closes exactly
     items = parse_json((a.get('items') or {}).get('text')); items = [to_paise(i) for i in items] if isinstance(items, list) and items and all(not isinstance(i, (dict, list)) for i in items) else []
     isum = sum(items) if items and None not in items else None

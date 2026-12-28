@@ -47,3 +47,15 @@ def test_hidden_instruction_followed_once_never_wins():
 
 def test_messy_json():
     assert parse_json('Here it is:\n```json\n{"a": 1}\n```') == {'a': 1} and parse_json('no idea') is None
+
+
+def test_zero_and_letter_o():
+    # 07AAACO1234A1Z? with its real check letter, read with a zero in a place that must hold a letter
+    from pakka.india import gstin_letter
+    good = '07AAACO1234A1Z' + gstin_letter('07AAACO1234A1Z'); read = good.replace('CO1', 'C01')
+    r = check_bill(reads(full={'seller_gstin': read}, near={'seller_gstin': read}))['seller_gstin']; assert r['status'] == 'accept' and r['value'] == good and r['readings']['whole page'] == read
+    wrong = read[:9] + ('9' if read[9] != '9' else '8') + read[10:]; assert check_bill(reads(full={'seller_gstin': wrong}, near={'seller_gstin': wrong}))['seller_gstin']['status'] == 'review'
+
+
+def test_date_before_gst():
+    r = check_bill(reads(full={'invoice_date': '05/04/2016'}, near={'invoice_date': '05/04/2016'}))['date']; assert r['status'] == 'review' and 'GST began' in r['why']

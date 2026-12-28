@@ -1,0 +1,28 @@
+{
+ "why": "Test pages whose answers were looked at while the rules were still being written. They are left out of every score.",
+ "pages": [
+  "cord_001",
+  "cord_022",
+  "cord_046",
+  "cord_047",
+  "fatura_0076",
+  "fatura_0727",
+  "fatura_1097",
+  "fatura_1173",
+  "test_059_clean",
+  "test_061_skew",
+  "test_064_skew",
+  "test_070_skew",
+  "test_112_photocopy",
+  "test_134_lowres",
+  "test_178_missing",
+  "test_194_missing",
+  "test_203_smudge",
+  "test_207_smudge",
+  "test_226_smudge",
+  "test_250_conflict",
+  "test_253_conflict",
+  "test_264_inject",
+  "test_270_inject"
+ ]
+}

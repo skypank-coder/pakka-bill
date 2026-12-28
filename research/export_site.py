@@ -4,7 +4,7 @@ sys.path.insert(0, '.')
 import evaluate as E
 from pakka.check import check_bill, parse_json, rupees
 from PIL import Image
-src = sys.argv[1] if len(sys.argv) > 1 else 'data/answers.jsonl'; D = [d for d in E.load(src) if d['set'] == 'bill' and d['split'] == 'test']
+src = sys.argv[1] if len(sys.argv) > 1 else 'data/answers.jsonl'; D = [d for d in E.load(src) if d['set'] == 'bill' and d['split'] == 'test']  # pages seen before the freeze are not in here
 R = json.loads(pathlib.Path('data/results.json').read_text()); out = pathlib.Path('site/bills'); shutil.rmtree(out, ignore_errors=True); out.mkdir(parents=True)
 # A fixed random draw per kind, so the pile is not hand picked to flatter
 r = random.Random(28); want = [('clean', 3), ('conflict', 2), ('photo', 1), ('photocopy', 1), ('smudge', 1), ('missing', 1), ('inject', 1), ('blur', 1), ('worst', 1)]; pile = []

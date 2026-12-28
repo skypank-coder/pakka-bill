@@ -100,6 +100,20 @@ def gstin_ok(value):
     return bool(re.fullmatch(r'\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]', g)) and gstin_letter(g[:14]) == g[14]
 
 
+TO_LETTER, TO_DIGIT = str.maketrans('01582', 'OISBZ'), str.maketrans('OQDILSBZ', '00011582')
+
+
+def gstin_repair(value):
+    """Zero and the letter O look alike, but the format of a GSTIN says which places hold letters and which hold digits.
+    A repaired number is only used when its check letter then comes out right. Otherwise the reading is returned as it was."""
+    g = clean_gstin(value)
+    if len(g) != 15 or gstin_ok(g): return g
+    fixed = g[:2].translate(TO_DIGIT) + g[2:7].translate(TO_LETTER) + g[7:11].translate(TO_DIGIT) + g[11].translate(TO_LETTER) + g[12] + g[13].translate(TO_LETTER)
+    for last in {g[14], {'0': 'O', 'O': '0', '1': 'I', 'I': '1'}.get(g[14], g[14])}:
+        if gstin_ok(fixed + last): return fixed + last
+    return g
+
+
 MONTH = {m: i + 1 for i, m in enumerate('jan feb mar apr may jun jul aug sep oct nov dec'.split())}
 
 

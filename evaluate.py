@@ -26,7 +26,8 @@ def load(answers='data/answers.jsonl'):
     for l in open(answers, encoding='utf-8'):
         r = json.loads(l); A[r['id']][r['name']] = r
     T = [json.loads(l) for f in ('data/bills.jsonl', 'data/public.jsonl') for l in open(f, encoding='utf-8')]
-    D = [dict(t, set=t.get('set', 'bill'), a=A[t['id']]) for t in T if t['id'] in A]
+    seen = set(json.loads(pathlib.Path('data/seen.json').read_text(encoding='utf-8'))['pages'])  # looked at before the rules were frozen
+    D = [dict(t, set=t.get('set', 'bill'), a=A[t['id']]) for t in T if t['id'] in A and t['id'] not in seen]
     full = [d for d in D if {n for n, *_ in SETS[d['set']]} - ({'plain'} if d['split'] == 'calibration' else set()) <= set(d['a'])]
     if len(full) < len(D): print(f'{len(D) - len(full)} pages left out because the run stopped before all their questions were answered')
     return full
