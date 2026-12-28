@@ -2,8 +2,8 @@
 
   python gpu/run_4bit.py --jobs jobs.jsonl --pages pages --out answers.jsonl
 
-Uses BharatGen's own model code. Several pages with the same question are read together. Every answer is saved at once with
-its token probabilities, so a stopped run can go on where it was. Needs HF_TOKEN with access to the weights.
+Uses BharatGen's own model code. Several pages are read together, and Patram looks at each picture once: its memory of the page
+is kept while the question changes. Every answer is saved with its token probabilities, so a stopped run can go on where it was. Needs HF_TOKEN with access to the weights.
 """
 import argparse, json, math, os, pathlib, random, time
 from concurrent.futures import ThreadPoolExecutor
@@ -40,44 +40,57 @@ def main():
         by = {}; [by.setdefault(j['id'], []).append(j) for j in jobs if j['set'] == s]
         for k in range(0, len(ids), 24):  # blocks of 24 pages, and inside a block the same question about pages of similar shape
             block = [j for i in ids[k:k + 24] for j in by[i] if (j['id'], j['name']) not in have]
-            for n in dict.fromkeys(j['name'] for j in block):
-                same = sorted((j for j in block if j['name'] == n), key=lambda j: Image.open(root / j['img']).size); many = max(1, round(o.batch / max(.5, (same[0]['box'][3] - same[0]['box'][1])))) if same else 1; todo += [same[i:i + many] for i in range(0, len(same), many)]
-    total = sum(map(len, todo)); log(f'{total} questions to go, {len(have)} already answered')
-    path = snapshot_download('bharatgenai/Patram1.5-7B', local_dir='/tmp/patram', max_workers=8, token=os.environ['HF_TOKEN']); log('official weights ready')
+            alike = {}  # pages that still need the same questions about the same part of the page
+            for i in dict.fromkeys(j['id'] for j in block):
+                for box in dict.fromkeys(tuple(j['box']) for j in block if j['id'] == i): js = [j for j in block if j['id'] == i and tuple(j['box']) == box]; alike.setdefault((box, tuple(j['name'] for j in js)), []).append(js)
+            for (box, _), g in alike.items():
+                g.sort(key=lambda js: Image.open(root / js[0]['img']).size); many = max(1, round(o.batch / max(.5, box[3] - box[1]))); todo += [g[i:i + many] for i in range(0, len(g), many)]
+    total = sum(len(js) for g in todo for js in g); log(f'{total} questions to go, {len(have)} already answered')
+    path = '/tmp/patram'  # kept between runs on the same machine
+    if len(list(pathlib.Path(path).glob('*.safetensors'))) < 3: snapshot_download('bharatgenai/Patram1.5-7B', local_dir=path, max_workers=8, token=os.environ['HF_TOKEN'])
+    log('official weights ready')
     proc = AutoProcessor.from_pretrained(path, trust_remote_code=True); tok = proc.tokenizer; tok.padding_side = 'left'
     four = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type='nf4', bnb_4bit_compute_dtype=torch.float16, llm_int8_skip_modules=['lm_head', 'vision_tower', 'adapter'])
     model = AutoModelForImageTextToText.from_pretrained(path, trust_remote_code=True, dtype=torch.float16, device_map={'': 0}, quantization_config=four).eval(); log('model loaded', f'{torch.cuda.memory_allocated() / 1e9:.1f} GB', model.config._attn_implementation)
     stop = model.generation_config.eos_token_id; stop = set(stop if isinstance(stop, list) else [stop]); f = open(out, 'a', encoding='utf-8'); n, t = 0, time.time()
 
-    def ready(js):
-        """Everything the processor can do before the GPU is free."""
-        text = [tok.apply_chat_template([dict(role='user', content=[dict(type='image'), dict(type='text', text=j['prompt'])])], tokenize=False, add_generation_prompt=True) for j in js]
-        t0 = time.time(); x = proc(text=text, images=[[crop(root, j)] for j in js], return_tensors='pt', padding=True); spent['picture'] += time.time() - t0
-        return {k: v.half() if v.is_floating_point() else v for k, v in x.items()}
+    def ready(g):
+        """Everything the processor can do before the GPU is free. g holds, for each page, its questions in the same order."""
+        t0 = time.time(); ims = [[crop(root, js[0])] for js in g]; ask = lambda j: tok.apply_chat_template([dict(role='user', content=[dict(type='image'), dict(type='text', text=j['prompt'])])], tokenize=False, add_generation_prompt=True)
+        X = [proc(text=[ask(js[k]) for js in g], images=ims, return_tensors='pt', padding=True) for k in range(len(g[0]))]; spent['picture'] += time.time() - t0
+        return [{k: v.half() if v.is_floating_point() else v for k, v in x.items() if i == 0 or k in ('input_ids', 'attention_mask')} for i, x in enumerate(X)], X
 
-    def read(js, x):
-        torch.cuda.empty_cache(); x = {k: v.to(0) for k, v in x.items()}; s = Sure(); t0 = time.time()
-        with torch.inference_mode(): y = model.generate(**x, max_new_tokens=max(j['max'] for j in js), do_sample=False, logits_processor=LogitsProcessorList([s]))
-        spent['gpu'] += time.time() - t0; spent['steps'] += len(s.steps); sec = (time.time() - t0) / len(js); y = y[:, x['input_ids'].shape[1]:].tolist(); made = []
-        for i, (j, ids) in enumerate(zip(js, y)):
-            end = next((k for k, v in enumerate(ids) if v in stop), len(ids)); lp = [float(q[i]) for q in s.steps[:end]]
-            if any(math.isnan(q) for q in lp): raise FloatingPointError('not a number in ' + j['id'])
-            made.append(dict(id=j['id'], name=j['name'], text=tok.decode(ids[:end], skip_special_tokens=True).strip(), lp=[[tok.decode([v]), round(q, 4)] for v, q in zip(ids[:end], lp)], sec=round(sec, 2), tokens_in=int(x['attention_mask'][i].sum()), cut=end == len(ids)))
+    def read(g, X):
+        """Asks every question about these pages. From the second question on, only the words of the question are new."""
+        torch.cuda.empty_cache(); made, memory = [], None; X, whole = X
+        for k, x in enumerate(X):
+            ids, keep = x['input_ids'], 0
+            if memory is not None:
+                last = X[k - 1]['input_ids']; w = min(ids.shape[1], last.shape[1]); same = (ids[:, :w] == last[:, :w]).all(0).long().cumprod(0).sum().item()
+                try: memory.crop(same); keep = same
+                except ValueError: memory, x = None, {a: b.half() if b.is_floating_point() else b for a, b in whole[k].items()}  # page too long for its memory to be cut back
+            x = {a: b.to(0) for a, b in x.items()}; s = Sure(); t0 = time.time(); more = dict(past_key_values=memory) if keep else {}
+            with torch.inference_mode(): y = model.generate(**x, **more, max_new_tokens=max(js[k]['max'] for js in g), do_sample=False, return_dict_in_generate=True, logits_processor=LogitsProcessorList([s]))
+            memory = y.past_key_values; spent['gpu'] += time.time() - t0; spent['steps'] += len(s.steps); sec = (time.time() - t0) / len(g); y = y.sequences[:, ids.shape[1]:].tolist()
+            for i, (js, out_ids) in enumerate(zip(g, y)):
+                end = next((n for n, v in enumerate(out_ids) if v in stop), len(out_ids)); lp = [float(q[i]) for q in s.steps[:end]]; j = js[k]
+                if any(math.isnan(q) for q in lp): raise FloatingPointError('not a number in ' + j['id'])
+                made.append(dict(id=j['id'], name=j['name'], text=tok.decode(out_ids[:end], skip_special_tokens=True).strip(), lp=[[tok.decode([v]), round(q, 4)] for v, q in zip(out_ids[:end], lp)], sec=round(sec, 2), tokens_in=int(x['attention_mask'][i].sum()), cut=end == len(out_ids)))
         return made
 
-    def safe(js, x=None):
-        try: return read(js, x or ready(js))
-        except torch.cuda.OutOfMemoryError: x = None
+    def safe(g, X=None):
+        try: return read(g, X or ready(g))
+        except torch.cuda.OutOfMemoryError: X = None
         torch.cuda.empty_cache(); spent['split'] += 1
-        if len(js) == 1: log('too large', js[0]['id'], js[0]['name']); return []
-        return safe(js[:len(js) // 2]) + safe(js[len(js) // 2:])
+        if len(g) == 1: log('too large', g[0][0]['id'], g[0][0]['name']); return []
+        return safe(g[:len(g) // 2]) + safe(g[len(g) // 2:])
 
     spent = dict(picture=0.0, gpu=0.0, steps=0, split=0); helper = ThreadPoolExecutor(1); coming = helper.submit(ready, todo[0]) if todo else None
-    for k, js in enumerate(todo):
-        x = coming.result(); coming = helper.submit(ready, todo[k + 1]) if k + 1 < len(todo) else None
-        for r in safe(js, x): f.write(json.dumps(r, ensure_ascii=False) + '\n'); n += 1
+    for k, g in enumerate(todo):
+        X = coming.result(); coming = helper.submit(ready, todo[k + 1]) if k + 1 < len(todo) else None
+        for r in safe(g, X): f.write(json.dumps(r, ensure_ascii=False) + '\n'); n += 1
         f.flush(); s = time.time() - t
-        if k < 8 or k % 20 == 0: log(f'{n}/{total}, {s / max(n, 1):.1f}s each, {(total - n) * s / max(n, 1) / 60:.0f} min left; pictures {spent["picture"]:.0f}s, GPU {spent["gpu"]:.0f}s, {spent["steps"]} steps, {spent["split"]} splits;', js[-1]['id'], js[-1]['name'], len(js), 'together;', r['text'][:120].replace('\n', ' '))
+        if k < 8 or k % 10 == 0: log(f'{n}/{total}, {s / max(n, 1):.1f}s each, {(total - n) * s / max(n, 1) / 60:.0f} min left; pictures {spent["picture"]:.0f}s, GPU {spent["gpu"]:.0f}s, {spent["steps"]} steps, {spent["split"]} splits;', f'{len(g)} pages x {len(g[0])};', r['id'], r['name'], r['text'][:90].replace('\n', ' '))
         if s > o.minutes * 60: log('time is up'); break
     s = time.time() - t; log(f'{n} answers in {s:.0f}s'); out.with_name('speed.json').write_text(json.dumps(dict(mode='4-bit, BharatGen model code', answers=n, seconds=round(s), gpu=torch.cuda.get_device_name(0))))
 
