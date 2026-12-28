@@ -1,6 +1,6 @@
-<p align="center"><a href="https://pakka-bill.vercel.app"><img src="site/card.png" alt="Pakka Bill. Indian bills write the total twice. Patram 1.5 reads both, and the bill's own proofs decide what is safe to accept." width="820"></a></p>
+<p align="center"><a href="https://skypank-coder.github.io/pakka-bill/"><img src="site/card.png" alt="Pakka Bill. Indian bills write the total twice. Patram 1.5 reads both, and the bill's own proofs decide what is safe to accept." width="820"></a></p>
 
-<p align="center"><a href="https://pakka-bill.vercel.app">Open the demo</a> &nbsp;·&nbsp; <a href="VIDEO_LINK">Watch the video</a> &nbsp;·&nbsp; <a href="docs/writeup.pdf">Read the 2-page write-up</a> &nbsp;·&nbsp; <a href="https://colab.research.google.com/github/skypank-coder/pakka-bill/blob/main/notebooks/try_pakka.ipynb">Try your own bill on Colab</a></p>
+<p align="center"><a href="https://skypank-coder.github.io/pakka-bill/">Open the demo</a> &nbsp;·&nbsp; <a href="VIDEO_LINK">Watch the video</a> &nbsp;·&nbsp; <a href="docs/writeup.pdf">Read the 2-page write-up</a> &nbsp;·&nbsp; <a href="https://colab.research.google.com/github/skypank-coder/pakka-bill/blob/main/notebooks/try_pakka.ipynb">Try your own bill on Colab</a></p>
 
 Entry for the Patram Innovision Hackathon by BharatGen, **Track 3: Zero silent errors**.
 
