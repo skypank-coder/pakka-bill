@@ -3,6 +3,7 @@ No GPU needed. The answers come from kaggle/run/run.py on the official bharatgen
 import collections, json, math, pathlib, random, sys
 from pakka.check import CHECK, UNCLEAR, clean_gstin, confidence, norm_no, pick, plain_money, to_paise
 from pakka.india import to_date
+from pakka.prompts import SETS
 
 TARGET = 0.01  # a wrong value may slip through at most once in a hundred accepted values
 KEYS = {'bill': dict(seller_gstin=(('seller_gstin', 'gstin'), clean_gstin), invoice_no=(('invoice_no', 'invoice_number'), norm_no), date=(('invoice_date', 'date'), to_date), taxable=(('taxable_value', 'taxable_amount'), to_paise), tax=None, total=(('grand_total', 'total', 'total_amount'), to_paise)),
@@ -20,11 +21,15 @@ def one_read(ans, kind, field):
 
 
 def load(answers='data/answers.jsonl'):
+    """Pages with every question answered. The plain question is only needed on test pages, no setting uses it."""
     A = collections.defaultdict(dict)
     for l in open(answers, encoding='utf-8'):
         r = json.loads(l); A[r['id']][r['name']] = r
     T = [json.loads(l) for f in ('data/bills.jsonl', 'data/public.jsonl') for l in open(f, encoding='utf-8')]
-    return [dict(t, set=t.get('set', 'bill'), a=A[t['id']]) for t in T if t['id'] in A]
+    D = [dict(t, set=t.get('set', 'bill'), a=A[t['id']]) for t in T if t['id'] in A]
+    full = [d for d in D if {n for n, *_ in SETS[d['set']]} - ({'plain'} if d['split'] == 'calibration' else set()) <= set(d['a'])]
+    if len(full) < len(D): print(f'{len(D) - len(full)} pages left out because the run stopped before all their questions were answered')
+    return full
 
 
 def judge(t, f, value):
