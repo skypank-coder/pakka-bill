@@ -66,7 +66,7 @@ def main():
             for i in dict.fromkeys(j['id'] for j in block):
                 for box in dict.fromkeys(tuple(j['box']) for j in block if j['id'] == i): js = [j for j in block if j['id'] == i and tuple(j['box']) == box]; alike.setdefault((box, tuple(j['name'] for j in js)), []).append(js)
             for (box, _), g in alike.items():
-                g.sort(key=lambda js: Image.open(root / js[0]['img']).size); many = max(1, round(o.batch / max(.5, box[3] - box[1]))); todo += [g[i:i + many] for i in range(0, len(g), many)]
+                g.sort(key=lambda js: Image.open(root / js[0]['img']).size); many = o.batch if box == (0, 0, 1, 1) else max(1, int(.9 * o.batch / (box[3] - box[1]))); todo += [g[i:i + many] for i in range(0, len(g), many)]
     total = sum(len(js) for g in todo for js in g); log(f'{total} questions to go, {len(have)} already answered')
     keep_room()
     path = '/tmp/patram'  # kept between runs on the same machine
