@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pakka Bill: Indian bills, read twice before they reach your books</title>
+<meta name="description" content="Patram 1.5 reads each GST bill twice. The bill's own proofs decide which values go into the books and which ones a person must see.">
+<meta property="og:title" content="Pakka Bill"><meta property="og:description" content="Indian bills write the total twice. Pakka Bill reads both."><meta property="og:image" content="https://pakka-bill.vercel.app/card.png"><meta name="theme-color" content="#8c1c13">
+<link rel="icon" href="icon.svg"><link rel="preload" href="fonts/rozha-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#pile">Skip to the bills</a>
+<header class="cloth"><div class="wrap">
+  <a class="brand" href="#top"><span lang="hi">पक्का</span> Pakka Bill</a>
+  <nav aria-label="Main"><a href="#pile">The pile</a><a href="#tests">Tests</a><a href="#run">Run it</a><a href="https://github.com/skypank-coder/pakka-bill">Code</a></nav>
+</div></header>
+
+<main id="top">
+<section class="wrap hero">
+  <div>
+    <h1>Indian bills write the total twice. Pakka Bill reads both.</h1>
+    <p class="lead">Patram 1.5 reads every GST bill in two separate looks. Then the bill's own proofs decide what goes into your books, and what a person must see first.</p>
+    <p class="go"><a class="btn" href="#pile">Clear a pile of bills</a> <a href="#tests">See how it was tested</a></p>
+  </div>
+  <figure class="slip" aria-label="A bill where the figures say 13,520 and the words say thirteen thousand five hundred twenty">
+    <div class="row"><span>Taxable value</span><b>12,071.00</b></div><div class="row"><span>CGST 6%</span><b>724.26</b></div><div class="row"><span>SGST 6%</span><b>724.26</b></div><div class="row"><span>Round off</span><b>0.48</b></div>
+    <div class="row tot"><span>Grand total</span><b><mark>13,520.00</mark></b></div>
+    <p>Rupees in words: <mark>Thirteen Thousand Five Hundred Twenty Only</mark></p>
+    <svg viewBox="0 0 150 150" class="stamp" aria-hidden="true"><use href="#stamp"/></svg>
+  </figure>
+</section>
+
+<section id="pile" class="wrap" aria-labelledby="pile-h">
+  <div class="head"><h2 id="pile-h">Today's pile</h2><p id="count" role="status"></p></div>
+  <div class="desk">
+    <ol id="bills" class="bills" aria-label="Bills in the pile"></ol>
+    <figure class="paper"><button id="zoom" type="button" aria-label="Enlarge the bill"><img id="page" alt=""></button><figcaption id="cap"></figcaption></figure>
+    <div class="ledger"><h3 id="who"></h3><div id="rows"></div><p id="next"></p></div>
+  </div>
+  <p class="fine">These bills are fictional and belong to the test set. They were drawn at random within each kind, and the answers shown are the ones Patram 1.5 gave when the test was run.</p>
+</section>
+
+<section class="wrap" aria-labelledby="books-h">
+  <div class="head"><h2 id="books-h">Your books</h2><button id="csv" class="btn quiet" type="button">Download as CSV</button></div>
+  <div class="scroll" tabindex="0" role="region" aria-labelledby="books-h"><table id="books"></table></div>
+</section>
+
+<section id="tests" class="band"><div class="wrap">
+  <h2>What gets past it</h2>
+  <p class="lead" id="t-lead"></p>
+  <div class="two"><figure><div id="chart"></div><figcaption id="chart-cap"></figcaption></figure><div><div class="tabs" role="tablist" aria-label="Test set" id="tabs"></div><div class="scroll" tabindex="0" role="region" aria-label="Results"><table id="sets"></table></div><p class="fine" id="sets-note"></p></div></div>
+  <h3>By kind of bill</h3>
+  <div class="scroll" tabindex="0" role="region" aria-label="Results by kind of bill"><table id="kinds"></table></div>
+</div></section>
+
+<section class="wrap two how" aria-labelledby="how-h">
+  <div><h2 id="how-h">How a value becomes pakka</h2>
+    <ol class="steps"><li><b>Two looks.</b> Patram reads the whole page, then a close-up of the same part with the questions in another order.</li><li><b>The page's own proof.</b> Total in words, sums that must close, and the check letter inside every GSTIN.</li><li><b>One answer of three.</b> Into the books, to a person with the reason, or "not on this bill".</li></ol></div>
+  <div><h2>What it cannot do</h2><ul id="limits" class="plain"></ul></div>
+</section>
+
+<section id="run" class="wrap" aria-labelledby="run-h">
+  <h2 id="run-h">Run it on your own bills</h2>
+  <p>The notebook runs the official Patram 1.5 weights on a free Kaggle or Colab GPU. Your bills stay in your own session. Please do not use real PAN, Aadhaar or bank papers.</p>
+  <pre><code>pip install -r requirements.txt
+python -m pakka bill.jpg --bits 4</code></pre>
+  <p class="go"><a class="btn" href="https://github.com/skypank-coder/pakka-bill/blob/main/notebooks/try_pakka.ipynb">Open the notebook</a> <a href="https://github.com/skypank-coder/pakka-bill">Read the code</a></p>
+</section>
+</main>
+<footer class="cloth"><div class="wrap"><p>Patram 1.5 by BharatGen, Apache 2.0. CORD and FATURA benchmarks, CC BY 4.0. Fonts Mukta and Rozha One, OFL.</p></div></footer>
+<dialog id="big"><button type="button" class="btn quiet" id="shut">Close</button><img alt=""></dialog>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="stamp" viewBox="0 0 150 150"><g fill="none" stroke="currentColor"><circle cx="75" cy="75" r="66" stroke-width="4"/><circle cx="75" cy="75" r="58" stroke-width="1.5"/></g><text x="75" y="92" text-anchor="middle" font-family="Rozha One" font-size="46" fill="currentColor">पक्का</text></symbol></svg>
+<script type="module" src="app.js"></script>
+</body>
+</html>

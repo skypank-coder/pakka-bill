@@ -8,3 +8,6 @@ kaggle/upload/
 node_modules/
 dist/
 .venv/
+site/data.json
+site/bills/
+data/results.json

@@ -21,8 +21,8 @@ folder = pathlib.Path(tempfile.mkdtemp())
 try:
     (folder / 'key.txt').write_text(key)
     (folder / 'dataset-metadata.json').write_text(json.dumps({'title': 'pakka private key', 'id': 'saatwikyadav/pakka-private-key', 'licenses': [{'name': 'other'}]}))
-    r = subprocess.run(['kaggle', 'datasets', 'create', '-p', str(folder)], capture_output=True, text=True)
-    print('\nDone. The key is in your private Kaggle dataset, and I can start the model.' if 'private' in r.stdout.lower() and 'error' not in r.stdout.lower() else '\nKaggle said: ' + (r.stdout + r.stderr)[-500:].replace(key, '(key)'))
+    r = subprocess.run(['kaggle', 'datasets', 'create', '-p', '.'], cwd=folder, capture_output=True, text=True)
+    print('\nDone. The key is in your private Kaggle dataset, and the model can start.' if 'being created' in r.stdout.lower() else '\nKaggle said: ' + (r.stdout + r.stderr)[-500:].replace(key, '(key)'))
 finally:
     shutil.rmtree(folder, ignore_errors=True)
 input('\nPress Enter to close.')
