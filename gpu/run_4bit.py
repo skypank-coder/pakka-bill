@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 import torch
 from PIL import Image
 from huggingface_hub import snapshot_download
+from transformers import cache_utils
 from transformers import AutoModelForImageTextToText, AutoProcessor, BitsAndBytesConfig, LogitsProcessor, LogitsProcessorList
 
 T0 = time.time()
@@ -20,6 +21,27 @@ class Sure(LogitsProcessor):
     """Remembers the probability of the token that greedy reading picks at each step."""
     def __init__(self): self.steps = []
     def __call__(self, ids, scores): self.steps.append(torch.log_softmax(scores.float(), -1).max(-1).values.cpu()); return scores
+
+
+def keep_room(spare=240):
+    """The library copies the model's whole memory of the page for every new token. Here each layer gets a buffer with spare
+    room and new tokens are written behind the old ones, which gives the same answers in less time."""
+    def grow(layer, name, new):
+        old = getattr(layer, name); n = old.shape[-2] if old.dim() == 4 else 0; need = n + new.shape[-2]; buf = getattr(layer, name + '_buf', None)
+        if buf is None or buf.shape[-2] < need or buf.shape[0] != new.shape[0]:
+            buf = new.new_empty((*new.shape[:2], need + spare, new.shape[-1])); setattr(layer, name + '_buf', buf)
+            if n: buf[:, :, :n] = old
+        buf[:, :, n:need] = new; setattr(layer, name, buf[:, :, :need]); return getattr(layer, name)
+
+    def update(layer, k, v, cache_kwargs=None):
+        if not layer.is_initialized: layer.lazy_initialization(k)
+        return grow(layer, 'keys', k), grow(layer, 'values', v)
+    plain, slide = update, cache_utils.DynamicSlidingWindowLayer.update
+
+    def update_sliding(layer, k, v, cache_kwargs=None):
+        if layer.cumulative_length + k.shape[-2] >= layer.sliding_window: layer.keys_buf = layer.values_buf = None; return slide(layer, k, v, cache_kwargs)
+        layer.cumulative_length += k.shape[-2]; return plain(layer, k, v)
+    cache_utils.DynamicLayer.update, cache_utils.DynamicSlidingWindowLayer.update = update, update_sliding
 
 
 def crop(root, j):
@@ -46,6 +68,7 @@ def main():
             for (box, _), g in alike.items():
                 g.sort(key=lambda js: Image.open(root / js[0]['img']).size); many = max(1, round(o.batch / max(.5, box[3] - box[1]))); todo += [g[i:i + many] for i in range(0, len(g), many)]
     total = sum(len(js) for g in todo for js in g); log(f'{total} questions to go, {len(have)} already answered')
+    keep_room()
     path = '/tmp/patram'  # kept between runs on the same machine
     if len(list(pathlib.Path(path).glob('*.safetensors'))) < 3: snapshot_download('bharatgenai/Patram1.5-7B', local_dir=path, max_workers=8, token=os.environ['HF_TOKEN'])
     log('official weights ready')
